@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PS Dashboard Demo</title>
+<style>
+:root{color-scheme:light;--ink:#172642;--muted:#4c6280;--line:#d9e2ed;--accent:#1353b0}*{box-sizing:border-box}body{margin:0;background:#f1f5fa;color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:1130px;margin:auto;padding:30px 18px}header{background:#152a4e;color:#fff;padding:28px;border-radius:18px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}h1,h2,p{margin:0}h1{font-size:clamp(1.6rem,4vw,2.35rem)}h2{font-size:1.18rem}header p{color:#dce8fc}.tag{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase}.actions,nav,.filters{display:flex;gap:8px;flex-wrap:wrap}button,select{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:white;color:var(--ink);cursor:pointer}button:hover{background:#e5effd}button:focus-visible,select:focus-visible{outline:3px solid #3676ce;outline-offset:2px}nav{margin:19px 0}nav button[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}#state{color:var(--muted);margin:8px 0}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:15px}.panel,.card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:15px}.card span{color:var(--muted)}.card strong{display:block;font-size:1.6rem}.panel{margin-bottom:12px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;margin-top:8px;text-align:left;font-size:.92rem}th,td{padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted)}.empty{padding:12px 0;color:var(--muted)}.meter{height:9px;background:#dbe6f6;border-radius:99px;overflow:hidden;margin:9px 0}.meter b{display:block;height:100%;background:#2e6fcb}.filters{margin-bottom:10px}.filters label{display:grid;gap:3px;font-size:.84rem}footer{font-size:.84rem;color:var(--muted)}@page{size:A3 landscape;margin:12mm}@media print{body{background:white}main{max-width:none;padding:0}.actions,nav,.filters,footer{display:none}header{border:1px solid #aeb9c9;background:white;color:#172642}header p{color:#4c6280}.panel,.card{break-inside:avoid}.scroll{overflow:visible}th,td{white-space:normal}} 
+</style></head><body><main>
+<header><div><p class="tag">Standalone demo</p><h1>PS Dashboard</h1><p>Progress, project controls and upcoming meetings</p></div><div class="actions"><button id="sample">Load mock data</button><button id="clear">Clear demo</button><button id="pdf">Print / Save PDF</button></div></header>
+<nav aria-label="Dashboard views"><button data-tab="Overview" aria-pressed="true">Overview</button><button data-tab="Progress" aria-pressed="false">Progress</button><button data-tab="Project Controls" aria-pressed="false">Project Controls</button><button data-tab="Calendar" aria-pressed="false">Calendar</button></nav>
+<p id="state" role="status"></p>
+<div class="filters" id="filters"><label>Project<select id="project"></select></label><label>Status<select id="status"><option value="">All statuses</option><option>Pending</option><option>In progress</option><option>Complete</option></select></label></div>
+<div id="view"></div><footer>Demo only. Changes stay in memory and are cleared on reload. No sign-in, sync, or network access.</footer>
+</main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+let tab='Overview', items=[], controls=[], meetings=[], mock=false;
+function mockData(){
+  const day=(n)=>{const d=new Date();d.setDate(d.getDate()+n);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+  items=[
+    {project:'Demo Alpha',title:'Confirm report layout',module:'Sales',status:'Complete',pct:100,due:day(-3),revs:[['R00','Complete',day(-8)],['R01','Complete',day(-3)],['R02','Pending','']]},
+    {project:'Demo Alpha',title:'Review sample import template',module:'Finance',status:'In progress',pct:60,due:day(4),revs:[['R00','Pending','']]},
+    {project:'Demo Beta',title:'Validate demo item mapping',module:'Inventory',status:'Pending',pct:0,due:day(-1),revs:[]}
+  ];
+  controls=[['Demo Alpha','Risk','Test coverage needs review','Open'],['Demo Alpha','Decision','Use the standard layout','Confirmed'],['Demo Beta','Change','Add a sample test case','Pending'],['Demo Beta','Control gate','Confirm example acceptance criteria','Open']];
+  meetings=[['Demo Alpha','Mock layout walkthrough',day(3),'10:00'],['Demo Beta','Mock acceptance review',day(8),'14:00']];
+  mock=true;resetFilters();render();
+}
+function resetFilters(){const p=el('project');p.replaceChildren(new Option('All projects',''),...[...new Set(items.map(x=>x.project))].map(x=>new Option(x,x)));el('status').value=''}
+function create(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
+function section(title){const sec=create('section',undefined,'panel');sec.append(create('h2',title));el('view').append(sec);return sec}
+function table(parent, cols, rows, empty){
+  if(!rows.length){parent.append(create('p',empty,'empty'));return}
+  const wrap=create('div',undefined,'scroll'),t=create('table'),head=t.createTHead().insertRow();for(const c of cols){const h=create('th',c);h.scope='col';head.append(h)}
+  const body=t.createTBody();for(const row of rows){const tr=body.insertRow();for(const v of row)tr.append(create('td',String(v)))}
+  wrap.append(t);parent.append(wrap)
+}
+function render(){
+  const project=el('project').value,status=el('status').value;
+  const list=items.filter(x=>(!project||x.project===project)&&(!status||x.status===status));
+  const match=row=>!project||row[0]===project;
+  el('view').replaceChildren();el('state').textContent=mock?'Fictional sample data loaded.':'Blank demo. Load mock data to explore the dashboard.';
+  el('filters').hidden=false;el('status').disabled=!['Overview','Progress'].includes(tab);
+  if(tab==='Overview'){
+    const box=create('div',undefined,'cards'), done=list.filter(x=>x.status==='Complete').length;const today=new Date();today.setHours(0,0,0,0);
+    const rate=list.length?Math.round(done/list.length*100):0;
+    for(const [name,v] of [['Total items',list.length],['Pending',list.filter(x=>x.status==='Pending').length],['In progress',list.filter(x=>x.status==='In progress').length],['Overdue',list.filter(x=>x.status!=='Complete'&&new Date(x.due+'T00:00:00')<today).length],['Completion',list.length?rate+'%':'—']]){
+      const card=create('div',undefined,'card');card.append(create('span',name),create('strong',String(v)));box.append(card)
+    }
+    el('view').append(box);
+    const bar=section('Progress');const meter=create('div',undefined,'meter');const fill=create('b');fill.style.width=rate+'%';meter.append(fill);bar.append(meter,create('p',done+' of '+list.length+' complete'));
+  }
+  if(tab==='Overview'||tab==='Progress'){
+    table(section('Table Detail'),['Project','Item','Module','Status','Progress','Due'],list.map(x=>[x.project,x.title,x.module,x.status,x.pct+'%',x.due]),'No items to display.');
+    table(section('Item Revision Summary'),['Item','Latest','Latest status','Completion date','Revisions','Revision completion'],list.filter(x=>x.revs.length).map(x=>{
+      const latest=x.revs.at(-1), revisions=x.revs.filter(r=>r[0]!=='R00');
+      return [x.title,latest[0],latest[1],latest[2]||'—',revisions.length,revisions.length?Math.round(100*revisions.filter(r=>r[1]==='Complete').length/revisions.length)+'%':'—'];
+    }),'No revision history to display.');
+  }
+  if(tab==='Overview'||tab==='Project Controls')table(section('Project Controls'),['Project','Type','Description','Status'],controls.filter(match),'No control entries to display.');
+  if(tab==='Overview'||tab==='Calendar')table(section('Calendar'),['Project','Appointment','Date','Time'],meetings.filter(match),'No appointments to display.');
+}
+for(const b of document.querySelectorAll('[data-tab]'))b.addEventListener('click',()=>{tab=b.dataset.tab;for(const n of document.querySelectorAll('[data-tab]'))n.setAttribute('aria-pressed',String(n===b));render()});
+el('project').addEventListener('change',render);el('status').addEventListener('change',render);
+el('sample').onclick=mockData;el('clear').onclick=()=>{items=[];controls=[];meetings=[];mock=false;resetFilters();render()};
+el('pdf').onclick=()=>window.print();resetFilters();render();
+</script></body></html>
